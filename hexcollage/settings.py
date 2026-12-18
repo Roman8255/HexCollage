@@ -25,6 +25,8 @@ DEFAULTS = {
     "margin": 5.0,       # mm
     "dpi": 300,          # PPI of the output
     "photo_rotation": 0.0,    # photo angle inside its hexagon: 0 = bottom at a corner, 30 = bottom on an edge
+    "position_x": 50.0,  # which part of the photo is shown, % (50 = centre, 25 = more of the left)
+    "position_y": 50.0,  # % (50 = centre, 25 = more of the top)
     "border_width": 0,   # outline thickness in output pixels (drawn inside the hexagon)
     "border_color": "#000000",
     "background": "#ffffff",
@@ -34,7 +36,7 @@ DEFAULTS = {
 RANGES = {
     "custom_width": (20, 1000), "custom_height": (20, 1000),
     "hex_size": (5, 500), "gap": (0, 50), "margin": (0, 100),
-    "dpi": (10, 1200), "photo_rotation": (-360, 360), "border_width": (0, 500),
+    "dpi": (10, 1200), "photo_rotation": (-360, 360), "position_x": (0, 100), "position_y": (0, 100), "border_width": (0, 500),
 }
 
 

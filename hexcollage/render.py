@@ -46,12 +46,15 @@ def load_cover(item: Item, w: int, h: int) -> Image.Image:
         return ImageOps.fit(im, (w, h), Image.LANCZOS, centering=(0.5, 0.5))
 
 
-def place_photo(item, w, h, cell, x0, y0, px_per_mm, apothem, rotation, photo_rotation, background):
+def place_photo(item, w, h, cell, x0, y0, px_per_mm, apothem, rotation, photo_rotation, background,
+                pos_x=0.5, pos_y=0.5):
     """Photo for one hexagon, as a w x h canvas (hexagon bounding box).
 
     The photo is fixed to its hexagon: it turns with the hexagon on the page and is additionally
     turned by photo_rotation inside it. It is scaled as little as possible (no crop beyond what
-    is needed) so that it still covers the whole hexagon.
+    is needed) so that it still covers the whole hexagon. pos_x / pos_y (0..1, like CSS
+    object-position) choose which part of the photo is visible: 0.5 = centred, 0.25 on y = more
+    of the top of the photo is shown.
     """
     if isinstance(item, tuple):
         return Image.new("RGB", (w, h), item)
@@ -70,12 +73,18 @@ def place_photo(item, w, h, cell, x0, y0, px_per_mm, apothem, rotation, photo_ro
         ys.append(abs(circ * math.sin(phi)))
     ph = math.ceil(2 * max(max(ys), max(xs) / aspect)) + 2
     pw = math.ceil(ph * aspect)
+    # spare photo beyond the hexagon window (photo frame); shift the photo to pick the visible part
+    dx = (pw - 2 * max(xs)) * (0.5 - pos_x)
+    dy = (ph - 2 * max(ys)) * (0.5 - pos_y)
+    a = math.radians(angle)
+    sx = dx * math.cos(a) - dy * math.sin(a)
+    sy = dx * math.sin(a) + dy * math.cos(a)
     im = im.resize((pw, ph), Image.LANCZOS)
     if angle % 360:
         im = im.rotate(-angle, Image.BICUBIC, expand=True, fillcolor=background)
     canvas = Image.new("RGB", (w, h), background)
-    cx = cell.cx * px_per_mm - x0
-    cy = cell.cy * px_per_mm - y0
+    cx = cell.cx * px_per_mm - x0 + sx
+    cy = cell.cy * px_per_mm - y0 + sy
     canvas.paste(im, (round(cx - im.width / 2), round(cy - im.height / 2)))
     return canvas
 
@@ -98,6 +107,8 @@ def render_page(
     border_px: float = 0,
     border_color: str = "#000000",
     photo_rotation: float = 0.0,
+    pos_x: float = 0.5,
+    pos_y: float = 0.5,
 ) -> Image.Image:
     page = Image.new("RGB", page_px, background)
     for cell, item in zip(cells, items):
@@ -113,7 +124,8 @@ def render_page(
             [((x - x0) * SS, (y - y0) * SS) for x, y in zip(xs, ys)], fill=255
         )
         mask = mask.resize((w, h), Image.LANCZOS)
-        photo = place_photo(item, w, h, cell, x0, y0, px_per_mm, apothem, rotation, photo_rotation, background)
+        photo = place_photo(item, w, h, cell, x0, y0, px_per_mm, apothem, rotation, photo_rotation, background,
+                             pos_x, pos_y)
         page.paste(photo, (x0, y0), mask)
 
         inner_apo = apothem - border_px / px_per_mm

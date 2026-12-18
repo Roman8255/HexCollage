@@ -46,6 +46,11 @@
   <h2>Fotka v hexagóne</h2>
   <label><span>Rotácia fotky v hexagóne (°)</span>
     <span class="row"><input type="range" id="photo_rotation" min="-180" max="180" step="1" style="width:90px"><input type="number" id="photo_rotation_num" step="1"></span></label>
+  <label><span>Pozícia fotky vodorovne (%)</span>
+    <span class="row"><input type="range" id="position_x" min="0" max="100" step="1" style="width:90px"><input type="number" id="position_x_num" min="0" max="100" step="1"></span></label>
+  <label><span>Pozícia fotky zvisle (%)</span>
+    <span class="row"><input type="range" id="position_y" min="0" max="100" step="1" style="width:90px"><input type="number" id="position_y_num" min="0" max="100" step="1"></span></label>
+  <div class="hint">50 % = stred. Zvisle 25 % = viac z hornej časti fotky, 75 % = viac zo spodnej. Funguje v smere, kde fotka presahuje hexagón.</div>
   <div class="hint">Fotka je pevne spojená s hexagónom. 0° = spodok fotky pri rohu (špici) hexagónu, 30° = spodok fotky na hrane. Rozloženie hexagónov sa tým nemení.</div>
 
   <h2>Obrys</h2>
@@ -69,7 +74,7 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const KEYS = ['paper','orientation','custom_width','custom_height','margin','hex_size','gap','photo_rotation','border_width','border_color','dpi','background','fill'];
+const KEYS = ['paper','orientation','custom_width','custom_height','margin','hex_size','gap','photo_rotation','position_x','position_y','border_width','border_color','dpi','background','fill'];
 let page = 1, pages = 1, timer, loaded = false, info = null;
 
 function read() {
@@ -82,7 +87,7 @@ function read() {
 }
 function write(s) {
   for (const k of KEYS) { const e = $(k); if (e.type === 'checkbox') e.checked = s[k]; else e.value = s[k]; }
-  $('photo_rotation_num').value = s.photo_rotation;
+  $('photo_rotation_num').value = s.photo_rotation; $('position_x_num').value = s.position_x; $('position_y_num').value = s.position_y;
 }
 function toggles() {
   const custom = $('paper').value === 'Custom';
@@ -145,6 +150,10 @@ async function init() {
   for (const p of [...st.papers, 'Custom']) $('paper').add(new Option(p === 'Custom' ? 'Vlastný' : p, p));
   write(st.settings); toggles(); applyInfo(st); await refresh().catch(() => {});
   for (const k of KEYS) $(k).addEventListener('input', changed);
+  for (const k of ['position_x', 'position_y']) {
+    $(k).addEventListener('input', () => $(k + '_num').value = $(k).value);
+    $(k + '_num').addEventListener('input', () => { $(k).value = $(k + '_num').value; changed(); });
+  }
   $('photo_rotation').addEventListener('input', () => $('photo_rotation_num').value = $('photo_rotation').value);
   $('photo_rotation_num').addEventListener('input', () => { $('photo_rotation').value = $('photo_rotation_num').value; changed(); });
 }

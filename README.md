@@ -23,7 +23,7 @@ uv run hexcollage-ui
 
 Opens a local page in your browser (http://127.0.0.1:8765) with all settings, a live preview and a **Generate PNG** button.
 Settings are saved automatically to `settings.json` and restored next time (the CLI uses them as defaults too).
-Settings: paper, orientation, margin, hexagon size, gap, **photo rotation inside the hexagon**, **outline thickness (px) + colour**, **PPI**, background, repeat images.
+Settings: paper, orientation, margin, hexagon size, gap, **photo rotation inside the hexagon**, **photo position (%)**, **outline thickness (px) + colour**, **PPI**, background, repeat images.
 
 ## CLI
 
@@ -50,6 +50,7 @@ uv run hexcollage --fill   # repeat images so the last page is full too
 | `--gap` | `1` | gap between hexagons, mm |
 | `--margin` | `5` | page margin, mm |
 | `--rotation` | `0` | rotation of the photo inside its hexagon: 0 = photo bottom at a corner, 30 = bottom on an edge |
+| `--position-x` / `--position-y` | `50` | which part of the photo is shown, % (50 = centre; y 25 = more of the top) |
 | `--border` | `0` | outline thickness in px (drawn inside the hexagon) |
 | `--border-color` | `#000000` | outline colour |
 | `--ppi` | `300` | output resolution (PPI) |

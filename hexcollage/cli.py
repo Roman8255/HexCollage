@@ -25,6 +25,8 @@ def main() -> None:
     p.add_argument("--margin", type=float, help=f"page margin, mm (default {d['margin']:g})")
     p.add_argument("--rotation", "--photo-rotation", dest="photo_rotation", type=float,
                    help=f"photo angle inside its hexagon, degrees (default {d['photo_rotation']:g}; 0 = bottom at a corner, 30 = bottom on an edge)")
+    p.add_argument("--position-x", type=float, help=f"visible part of the photo, %% (default {d['position_x']:g}; 50 = centre)")
+    p.add_argument("--position-y", type=float, help=f"visible part of the photo, %% (default {d['position_y']:g}; 25 = more of the top)")
     p.add_argument("--ppi", "--dpi", dest="dpi", type=int, help=f"output resolution in PPI (default {d['dpi']})")
     p.add_argument("--border", type=int, dest="border_width", help=f"outline thickness in px (default {d['border_width']})")
     p.add_argument("--border-color", dest="border_color", help=f"outline colour (default {d['border_color']})")
@@ -39,7 +41,7 @@ def main() -> None:
         raw.update(paper="Custom", custom_width=a.width, custom_height=a.height)
     if a.portrait:
         raw["orientation"] = "portrait"
-    for key in ("hex_size", "gap", "margin", "dpi", "border_width", "border_color", "background"):
+    for key in ("hex_size", "gap", "margin", "position_x", "position_y", "dpi", "border_width", "border_color", "background"):
         if getattr(a, key) is not None:
             raw[key] = getattr(a, key)
     if a.photo_rotation is not None:
