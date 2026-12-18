@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 
 from .layout import best_rotation, compute_grid
-from .render import list_images, page_items, placeholder, render_page
+from .render import cover_geometry, image_aspect, list_images, page_items, placeholder, render_page
 from .settings import ROOT, page_size
 
 INPUT_DIR = ROOT / "input"
@@ -24,6 +24,16 @@ def plan(s: dict, n_images: int) -> dict:
     }
 
 
+def item_opts(s: dict, item) -> tuple[float, float, float]:
+    """(photo_rotation, pos_x, pos_y) for one photo: global settings plus that photo's own tweaks."""
+    o = s["overrides"].get(item.name, {}) if isinstance(item, Path) else {}
+    return (
+        o.get("photo_rotation", s["photo_rotation"]),
+        o.get("position_x", s["position_x"]) / 100,
+        o.get("position_y", s["position_y"]) / 100,
+    )
+
+
 def _render(s: dict, p: dict, items, dpi: float):
     px_per_mm = dpi / 25.4
     page_px = (round(p["width"] * px_per_mm), round(p["height"] * px_per_mm))
@@ -31,8 +41,7 @@ def _render(s: dict, p: dict, items, dpi: float):
         raise ValueError("Output would be too large - lower the DPI or paper size.")
     border = s["border_width"] * dpi / s["dpi"]  # keep the same physical thickness in previews
     return render_page(p["cells"], items, page_px, px_per_mm, s["hex_size"] / 2, p["rotation"],
-                       s["background"], border, s["border_color"], s["photo_rotation"],
-                       s["position_x"] / 100, s["position_y"] / 100)
+                       s["background"], border, s["border_color"], [item_opts(s, i) for i in items])
 
 
 def preview(s: dict, page: int, input_dir: Path = INPUT_DIR, dpi: float = 110):
@@ -68,3 +77,26 @@ def generate(s: dict, input_dir: Path = INPUT_DIR, output_dir: Path = OUTPUT_DIR
         log(f"  wrote {out}")
         written.append(out)
     return written
+
+
+def layout_info(s: dict, page: int, input_dir: Path = INPUT_DIR) -> dict:
+    """Hexagon outlines (mm) of one page with everything the UI needs to move/rotate a photo."""
+    images = list_images(input_dir)
+    p = plan(s, len(images))
+    out = {"width": p["width"], "height": p["height"], "cells": []}
+    if not p["per_page"] or not images:
+        return out
+    page = min(max(page, 1), p["pages"])
+    apo = s["hex_size"] / 2
+    circ = apo * 2 / math.sqrt(3)
+    for cell, item in zip(p["cells"], page_items(images, page - 1, p["per_page"], s["fill"])):
+        rot, px, py = item_opts(s, item)
+        pw, ph, maxx, maxy = cover_geometry(image_aspect(item), circ, rot)
+        out["cells"].append({
+            "name": item.name,
+            "points": [[round(x, 3), round(y, 3)] for x, y in cell.points(apo, p["rotation"])],
+            "angle": p["rotation"] + rot,          # photo angle on the page, clockwise
+            "ox": pw - 2 * maxx, "oy": ph - 2 * maxy,  # spare photo (mm) that can be moved
+            "photo_rotation": rot, "position_x": px * 100, "position_y": py * 100,
+        })
+    return out

@@ -23,6 +23,13 @@
   main { display:flex; flex-direction:column; align-items:center; padding:16px; min-width:0; overflow:auto; }
   .nav { display:flex; gap:10px; align-items:center; margin-bottom:12px; }
   #stage { flex:1; display:flex; align-items:center; justify-content:center; width:100%; min-height:0; }
+  #wrap { position:relative; display:inline-block; line-height:0; }
+  #ov { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  #ov polygon { fill:rgba(0,0,0,0); stroke:none; cursor:pointer; }
+  #ov polygon:hover { fill:rgba(217,121,43,.18); }
+  #ov polygon.sel { fill:rgba(217,121,43,.12); stroke:#d9792b; stroke-width:.8; cursor:grab; }
+  #sel { border:1px solid var(--accent); border-radius:10px; padding:10px 12px; margin-top:16px; }
+  #sel h2 { margin:0 0 6px; color:var(--accent); } #selName { word-break:break-all; font-weight:600; }
   #prev { max-width:100%; max-height:calc(100vh - 90px); box-shadow:0 4px 24px rgba(0,0,0,.25); background:#fff; }
   #msg { color:var(--muted); }
   .hidden { display:none !important; }
@@ -53,6 +60,17 @@
   <div class="hint">50 % = stred. Zvisle 25 % = viac z hornej časti fotky, 75 % = viac zo spodnej. Funguje v smere, kde fotka presahuje hexagón.</div>
   <div class="hint">Fotka je pevne spojená s hexagónom. 0° = spodok fotky pri rohu (špici) hexagónu, 30° = spodok fotky na hrane. Rozloženie hexagónov sa tým nemení.</div>
 
+  <div id="sel" class="hidden">
+    <h2>Vybraná fotka</h2>
+    <div id="selName"></div>
+    <div class="hint" id="selHint">Ťahaním fotky v hexagóne ju posúvaš. Nenastavené hodnoty preberajú predvolené nastavenia vyššie.</div>
+    <label><span>Rotácia (°)</span>
+      <span class="row"><input type="range" id="sel_rot" min="-180" max="180" step="1" style="width:90px"><input type="number" id="sel_rot_num" step="1"></span></label>
+    <label><span>Pozícia X / Y (%)</span>
+      <span class="row"><input type="number" id="sel_x" min="0" max="100" step="1"><input type="number" id="sel_y" min="0" max="100" step="1"></span></label>
+    <div class="row" style="margin-top:8px"><button id="selReset">Vrátiť predvolené</button><button id="selClose">Zrušiť výber</button></div>
+  </div>
+
   <h2>Obrys</h2>
   <label><span>Hrúbka (px)</span><input type="number" id="border_width" min="0" max="500" step="1"></label>
   <label><span>Farba obrysu</span><input type="color" id="border_color"></label>
@@ -70,12 +88,13 @@
 </aside>
 <main>
   <div class="nav"><button id="back">◀</button><button id="reload" title="Prepočítať náhľad">⟳</button><span id="pageLabel"></span><button id="next">▶</button></div>
-  <div id="stage"><img id="prev" alt="" class="hidden"><div id="msg"></div></div>
+  <div id="stage"><div id="wrap" class="hidden"><img id="prev" alt=""><svg id="ov" preserveAspectRatio="none"></svg></div><div id="msg"></div></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const KEYS = ['paper','orientation','custom_width','custom_height','margin','hex_size','gap','photo_rotation','position_x','position_y','border_width','border_color','dpi','background','fill'];
 let page = 1, pages = 1, timer, loaded = false, info = null;
+let overrides = {}, selected = null, cells = [], layout = null;
 
 function read() {
   const o = {};
@@ -83,9 +102,11 @@ function read() {
     const e = $(k);
     o[k] = e.type === 'checkbox' ? e.checked : e.type === 'number' || e.type === 'range' ? parseFloat(e.value) : e.value;
   }
+  o.overrides = overrides;
   return o;
 }
 function write(s) {
+  overrides = s.overrides || {};
   for (const k of KEYS) { const e = $(k); if (e.type === 'checkbox') e.checked = s[k]; else e.value = s[k]; }
   $('photo_rotation_num').value = s.photo_rotation; $('position_x_num').value = s.position_x; $('position_y_num').value = s.position_y;
 }
@@ -131,19 +152,89 @@ function sync() {
   return running;
 }
 async function refresh() {
-  const r = await fetch('/preview.png?page=' + page + '&t=' + Date.now());
+  const [r, lr] = await Promise.all([
+    fetch('/preview.png?page=' + page + '&t=' + Date.now()),
+    fetch('/api/layout?page=' + page + '&t=' + Date.now()),
+  ]);
   if (!r.ok) {
-    $('prev').classList.add('hidden');
+    $('wrap').classList.add('hidden');
+    cells = []; layout = null; drawOverlay();
     $('msg').textContent = (await r.json().catch(() => ({}))).error || 'Chyba náhľadu';
     return;
   }
   $('msg').textContent = '';
+  layout = lr.ok ? await lr.json() : null;
+  cells = layout ? layout.cells : [];
   const old = $('prev').src;
-  $('prev').src = URL.createObjectURL(await r.blob());
+  const url = URL.createObjectURL(await r.blob());
+  await new Promise(res => { $('prev').onload = $('prev').onerror = res; $('prev').src = url; });
   if (old.startsWith('blob:')) URL.revokeObjectURL(old);
-  $('prev').classList.remove('hidden');
+  $('wrap').classList.remove('hidden');
+  drawOverlay();
 }
-function changed() { toggles(); clearTimeout(timer); timer = setTimeout(sync, 250); }
+
+// ---- per-photo editing: click a hexagon to select it, drag to move the photo, panel to rotate ----
+const SVGNS = 'http://www.w3.org/2000/svg';
+function drawOverlay() {
+  const svg = $('ov'); svg.replaceChildren();
+  if (!layout || !cells.length) { updatePanel(); return; }
+  svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
+  for (const c of cells) {
+    const poly = document.createElementNS(SVGNS, 'polygon');
+    poly.setAttribute('points', c.points.map(p => p.join(',')).join(' '));
+    if (c.name === selected) poly.classList.add('sel');
+    poly.addEventListener('pointerdown', e => startDrag(e, c));
+    svg.appendChild(poly);
+  }
+  updatePanel();
+}
+function effective(name) {
+  const c = cells.find(c => c.name === name);
+  if (c) return { rot: c.photo_rotation, x: c.position_x, y: c.position_y };
+  const o = overrides[name] || {}, s = read();
+  return { rot: o.photo_rotation ?? s.photo_rotation, x: o.position_x ?? s.position_x, y: o.position_y ?? s.position_y };
+}
+function updatePanel() {
+  $('sel').classList.toggle('hidden', !selected);
+  if (!selected) return;
+  $('selName').textContent = selected + (overrides[selected] ? '  ✎' : '');
+  const e = effective(selected), set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = Math.round(v * 10) / 10; };
+  set('sel_rot', e.rot); set('sel_rot_num', e.rot); set('sel_x', e.x); set('sel_y', e.y);
+}
+function setOverride(name, patch) {
+  overrides[name] = { ...(overrides[name] || {}), ...patch };
+  changed(80);
+}
+function select(name) { selected = name; drawOverlay(); }
+
+let drag = null;
+function startDrag(e, c) {
+  e.preventDefault(); e.stopPropagation();
+  if (selected !== c.name) select(c.name);
+  const rect = $('ov').getBoundingClientRect();
+  drag = { c, x0: e.clientX, y0: e.clientY, px0: c.position_x, py0: c.position_y, mm: layout.width / rect.width };
+  // listen on window: the overlay is redrawn after every refresh, which replaces the polygons
+  window.addEventListener('pointermove', onDrag);
+  window.addEventListener('pointerup', endDrag, { once: true });
+  window.addEventListener('pointercancel', endDrag, { once: true });
+}
+function onDrag(e) {
+  if (!drag) return;
+  const { c, mm } = drag, a = c.angle * Math.PI / 180;
+  const dx = (e.clientX - drag.x0) * mm, dy = (e.clientY - drag.y0) * mm;      // page space, mm
+  const fx = dx * Math.cos(a) + dy * Math.sin(a), fy = -dx * Math.sin(a) + dy * Math.cos(a); // photo space
+  const patch = {};
+  if (c.ox > 0.01) patch.position_x = Math.min(100, Math.max(0, drag.px0 - fx / c.ox * 100));
+  if (c.oy > 0.01) patch.position_y = Math.min(100, Math.max(0, drag.py0 - fy / c.oy * 100));
+  if (Object.keys(patch).length) setOverride(c.name, patch);
+}
+function endDrag() {
+  window.removeEventListener('pointermove', onDrag);
+  drag = null;
+}
+$('ov').addEventListener('pointerdown', e => { if (e.target === $('ov')) select(null); });
+
+function changed(delay = 250) { toggles(); clearTimeout(timer); timer = setTimeout(sync, delay); }
 
 async function init() {
   const st = await (await fetch('/api/state')).json();
@@ -154,6 +245,13 @@ async function init() {
     $(k).addEventListener('input', () => $(k + '_num').value = $(k).value);
     $(k + '_num').addEventListener('input', () => { $(k).value = $(k + '_num').value; changed(); });
   }
+  const selRot = v => { if (selected && v !== '') setOverride(selected, { photo_rotation: parseFloat(v) }); };
+  $('sel_rot').addEventListener('input', () => { $('sel_rot_num').value = $('sel_rot').value; selRot($('sel_rot').value); });
+  $('sel_rot_num').addEventListener('input', () => { $('sel_rot').value = $('sel_rot_num').value; selRot($('sel_rot_num').value); });
+  $('sel_x').addEventListener('input', () => { if (selected && $('sel_x').value !== '') setOverride(selected, { position_x: parseFloat($('sel_x').value) }); });
+  $('sel_y').addEventListener('input', () => { if (selected && $('sel_y').value !== '') setOverride(selected, { position_y: parseFloat($('sel_y').value) }); });
+  $('selReset').onclick = () => { if (selected) { delete overrides[selected]; changed(80); } };
+  $('selClose').onclick = () => select(null);
   $('photo_rotation').addEventListener('input', () => $('photo_rotation_num').value = $('photo_rotation').value);
   $('photo_rotation_num').addEventListener('input', () => { $('photo_rotation').value = $('photo_rotation_num').value; changed(); });
 }

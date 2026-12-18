@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import colorsys
 import math
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageOps
@@ -46,6 +47,32 @@ def load_cover(item: Item, w: int, h: int) -> Image.Image:
         return ImageOps.fit(im, (w, h), Image.LANCZOS, centering=(0.5, 0.5))
 
 
+def cover_geometry(aspect: float, circ: float, photo_rotation: float):
+    """Smallest photo (pw, ph) that covers a hexagon of circumradius circ, plus the half-extents
+    (maxx, maxy) of the hexagon in the photo's own frame. Units are those of circ."""
+    xs, ys = [], []
+    for k in range(6):
+        phi = math.radians(30 - photo_rotation + 60 * k)
+        xs.append(abs(circ * math.cos(phi)))
+        ys.append(abs(circ * math.sin(phi)))
+    maxx, maxy = max(xs), max(ys)
+    ph = 2 * max(maxy, maxx / aspect)
+    return ph * aspect, ph, maxx, maxy
+
+
+@lru_cache(maxsize=2048)
+def _aspect(path: str, mtime: float) -> float:
+    with Image.open(path) as im:
+        w, h = im.size
+        if im.getexif().get(0x0112) in (5, 6, 7, 8):  # EXIF says the photo is turned 90 degrees
+            w, h = h, w
+    return w / h
+
+
+def image_aspect(path: Path) -> float:
+    return _aspect(str(path), path.stat().st_mtime)
+
+
 def place_photo(item, w, h, cell, x0, y0, px_per_mm, apothem, rotation, photo_rotation, background,
                 pos_x=0.5, pos_y=0.5):
     """Photo for one hexagon, as a w x h canvas (hexagon bounding box).
@@ -65,17 +92,12 @@ def place_photo(item, w, h, cell, x0, y0, px_per_mm, apothem, rotation, photo_ro
         im.draft("RGB", (m, m))  # fast down-scaled JPEG decode; no-op for other formats
         im = ImageOps.exif_transpose(im).convert("RGB")
     aspect = im.width / im.height
-    # hexagon corners in the photo's own frame
-    xs, ys = [], []
-    for k in range(6):
-        phi = math.radians(30 - photo_rotation + 60 * k)
-        xs.append(abs(circ * math.cos(phi)))
-        ys.append(abs(circ * math.sin(phi)))
-    ph = math.ceil(2 * max(max(ys), max(xs) / aspect)) + 2
+    _, ph, maxx, maxy = cover_geometry(aspect, circ, photo_rotation)
+    ph = math.ceil(ph) + 2
     pw = math.ceil(ph * aspect)
     # spare photo beyond the hexagon window (photo frame); shift the photo to pick the visible part
-    dx = (pw - 2 * max(xs)) * (0.5 - pos_x)
-    dy = (ph - 2 * max(ys)) * (0.5 - pos_y)
+    dx = (pw - 2 * maxx) * (0.5 - pos_x)
+    dy = (ph - 2 * maxy) * (0.5 - pos_y)
     a = math.radians(angle)
     sx = dx * math.cos(a) - dy * math.sin(a)
     sy = dx * math.sin(a) + dy * math.cos(a)
@@ -106,12 +128,12 @@ def render_page(
     background: str,
     border_px: float = 0,
     border_color: str = "#000000",
-    photo_rotation: float = 0.0,
-    pos_x: float = 0.5,
-    pos_y: float = 0.5,
+    item_opts: list | None = None,
 ) -> Image.Image:
     page = Image.new("RGB", page_px, background)
-    for cell, item in zip(cells, items):
+    # item_opts[i] = (photo_rotation, pos_x 0..1, pos_y 0..1) for items[i]
+    item_opts = item_opts or [(0.0, 0.5, 0.5)] * len(items)
+    for cell, item, (photo_rotation, pos_x, pos_y) in zip(cells, items, item_opts):
         pts = cell.points(apothem, rotation)
         xs = [p[0] * px_per_mm for p in pts]
         ys = [p[1] * px_per_mm for p in pts]

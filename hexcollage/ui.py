@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import settings as st
-from .core import INPUT_DIR, OUTPUT_DIR, generate, plan, preview
+from .core import INPUT_DIR, OUTPUT_DIR, generate, layout_info, plan, preview
 from .render import list_images
 
 HTML = (Path(__file__).parent / "ui.html").read_text(encoding="utf-8")
@@ -65,6 +65,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, HTML.encode(), "text/html; charset=utf-8")
             elif url.path == "/api/state":
                 self._json(state())
+            elif url.path == "/api/layout":
+                try:
+                    page = int(parse_qs(url.query).get("page", ["1"])[0])
+                except ValueError:
+                    page = 1
+                self._json(layout_info(st.load(), page))
             elif url.path == "/preview.png":
                 try:
                     page = int(parse_qs(url.query).get("page", ["1"])[0])

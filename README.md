@@ -25,6 +25,8 @@ Opens a local page in your browser (http://127.0.0.1:8765) with all settings, a 
 Settings are saved automatically to `settings.json` and restored next time (the CLI uses them as defaults too).
 Settings: paper, orientation, margin, hexagon size, gap, **photo rotation inside the hexagon**, **photo position (%)**, **outline thickness (px) + colour**, **PPI**, background, repeat images.
 
+**Per-photo tweaks:** click a hexagon in the preview to select its photo, drag it to move the photo inside the hexagon, and use the *Selected photo* panel to rotate it or type exact values. Untouched values follow the defaults above; *Reset* returns the photo to the defaults. Tweaks are stored per file name in `settings.json` (`overrides`) and are used by the CLI too.
+
 ## CLI
 
 Put images in `input/`, then:

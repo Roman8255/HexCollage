@@ -31,6 +31,7 @@ DEFAULTS = {
     "border_color": "#000000",
     "background": "#ffffff",
     "fill": False,
+    "overrides": {},     # per-photo tweaks by file name: {"a.jpg": {"photo_rotation":.., "position_x":.., "position_y":..}}
 }
 
 RANGES = {
@@ -53,6 +54,7 @@ def _num(value, default, lo, hi):
 def sanitize(raw) -> dict:
     """Return a complete, validated settings dict (unknown/bad values fall back to defaults)."""
     s = dict(DEFAULTS)
+    s["overrides"] = {}
     if not isinstance(raw, dict):
         return s
     paper = str(raw.get("paper", s["paper"]))
@@ -76,6 +78,19 @@ def sanitize(raw) -> dict:
     for key in ("fill",):
         if isinstance(raw.get(key), bool):
             s[key] = raw[key]
+    ov = raw.get("overrides")
+    if isinstance(ov, dict):
+        for name, v in list(ov.items())[:5000]:
+            if not (isinstance(name, str) and len(name) <= 255 and isinstance(v, dict)):
+                continue
+            o = {}
+            for key in ("photo_rotation", "position_x", "position_y"):
+                if key in v:
+                    val = _num(v[key], None, *RANGES[key])
+                    if val is not None:
+                        o[key] = val
+            if o:
+                s["overrides"][name] = o
     return s
 
 
@@ -91,7 +106,7 @@ def load() -> dict:
     try:
         return sanitize(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
     except (OSError, ValueError):
-        return dict(DEFAULTS)
+        return sanitize({})
 
 
 def save(s: dict) -> None:
