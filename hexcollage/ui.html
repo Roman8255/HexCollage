@@ -61,7 +61,7 @@
   <div class="hint">Nastavenia sa ukladajú automaticky (settings.json). Obrázky sa berú z priečinka <b>input/</b>.</div>
 </aside>
 <main>
-  <div class="nav"><button id="back">◀</button><span id="pageLabel"></span><button id="next">▶</button></div>
+  <div class="nav"><button id="back">◀</button><button id="reload" title="Prepočítať náhľad">⟳</button><span id="pageLabel"></span><button id="next">▶</button></div>
   <div id="stage"><img id="prev" alt="" class="hidden"><div id="msg"></div></div>
 </main>
 <script>
@@ -93,15 +93,34 @@ function applyInfo(st) {
   page = Math.min(page, pages);
   $('pageLabel').textContent = `Strana ${page} / ${pages}`;
   $('back').disabled = page <= 1; $('next').disabled = page >= pages;
+  if (!st.per_page) { status('Hexagón sa nezmestí na stranu – zmenši veľkosť alebo okraj', true); return; }
   status(st.images
     ? `${st.images} obrázkov · ${st.per_page} hexagónov na stranu · ${st.pages} strán · ${st.width}×${st.height} mm`
     : `Žiadne obrázky v input/ – zobrazená ukážka rozloženia (${st.per_page} hexagónov)`);
 }
 
-async function save() {
-  const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(read()) });
-  applyInfo(await r.json());
-  await refresh();
+const JSON_POST = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+let running = null, again = false;
+
+// Single-flight sync: always sends the LATEST form values; changes made while a request
+// is running trigger one more round afterwards, so stale responses can never win.
+function sync() {
+  again = true;
+  if (!running) running = (async () => {
+    try {
+      while (again) {
+        again = false;
+        const r = await fetch('/api/settings', JSON_POST(JSON.stringify(read())));
+        const st = await r.json();
+        if (!r.ok) throw new Error(st.error || 'Chyba ukladania');
+        applyInfo(st);
+        await refresh();
+      }
+    } catch (e) {
+      status(e instanceof TypeError ? 'Server neodpovedá – spusti znova: uv run hexcollage-ui' : e.message, true);
+    } finally { running = null; }
+  })();
+  return running;
 }
 async function refresh() {
   const r = await fetch('/preview.png?page=' + page + '&t=' + Date.now());
@@ -111,30 +130,36 @@ async function refresh() {
     return;
   }
   $('msg').textContent = '';
+  const old = $('prev').src;
   $('prev').src = URL.createObjectURL(await r.blob());
+  if (old.startsWith('blob:')) URL.revokeObjectURL(old);
   $('prev').classList.remove('hidden');
 }
-function changed() { toggles(); clearTimeout(timer); timer = setTimeout(save, 250); }
+function changed() { toggles(); clearTimeout(timer); timer = setTimeout(sync, 250); }
 
 async function init() {
   const st = await (await fetch('/api/state')).json();
   for (const p of [...st.papers, 'Custom']) $('paper').add(new Option(p === 'Custom' ? 'Vlastný' : p, p));
-  write(st.settings); toggles(); applyInfo(st); await refresh();
+  write(st.settings); toggles(); applyInfo(st); await refresh().catch(() => {});
   for (const k of KEYS) $(k).addEventListener('input', changed);
   $('rotation').addEventListener('input', () => $('rotation_num').value = $('rotation').value);
   $('rotation_num').addEventListener('input', () => { $('rotation').value = $('rotation_num').value; changed(); });
 }
-$('back').onclick = () => { page = Math.max(1, page - 1); applyInfo(info); refresh(); };
-$('next').onclick = () => { page = Math.min(pages, page + 1); applyInfo(info); refresh(); };
+$('back').onclick = () => { page = Math.max(1, page - 1); applyInfo(info); sync(); };
+$('next').onclick = () => { page = Math.min(pages, page + 1); applyInfo(info); sync(); };
+$('reload').onclick = () => { clearTimeout(timer); sync(); };
 $('gen').onclick = async () => {
   $('gen').disabled = true; status('Generujem…');
-  clearTimeout(timer); await save();
-  const r = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-  const j = await r.json();
-  status(r.ok ? `Hotovo: ${j.files.length} strán v output/ (${j.files[0]} …)` : j.error, !r.ok);
-  $('gen').disabled = false;
+  try {
+    clearTimeout(timer); await sync();
+    const r = await fetch('/api/generate', JSON_POST('{}'));
+    const j = await r.json();
+    status(r.ok ? `Hotovo: ${j.files.length} strán v output/ (${j.files[0]} …)` : j.error, !r.ok);
+  } catch (e) {
+    status(e instanceof TypeError ? 'Server neodpovedá – spusti znova: uv run hexcollage-ui' : e.message, true);
+  } finally { $('gen').disabled = false; }
 };
-$('open').onclick = () => fetch('/api/open-output', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+$('open').onclick = () => fetch('/api/open-output', JSON_POST('{}'));
 init();
 </script>
 </html>
