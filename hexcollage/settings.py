@@ -25,8 +25,8 @@ DEFAULTS = {
     "margin": 5.0,       # mm
     "dpi": 300,          # PPI of the output
     "rotation": 0.0,     # degrees
-    "auto_rotation": False,   # pick the rotation that fits the most hexagons
-    "rotate_photos": True,    # photos turn together with their hexagon
+    "auto_rotation": True,    # pick the hexagon placement that fits the most per page
+    "photo_rotation": 30.0,   # photo angle inside its hexagon (30 = photo bottom on a hexagon edge)
     "border_width": 0,   # outline thickness in output pixels (drawn inside the hexagon)
     "border_color": "#000000",
     "background": "#ffffff",
@@ -36,7 +36,7 @@ DEFAULTS = {
 RANGES = {
     "custom_width": (20, 1000), "custom_height": (20, 1000),
     "hex_size": (5, 500), "gap": (0, 50), "margin": (0, 100),
-    "dpi": (10, 1200), "rotation": (-360, 360), "border_width": (0, 500),
+    "dpi": (10, 1200), "rotation": (-360, 360), "photo_rotation": (-360, 360), "border_width": (0, 500),
 }
 
 
@@ -73,7 +73,7 @@ def sanitize(raw) -> dict:
                 s[key] = c
             except ValueError:
                 pass
-    for key in ("fill", "auto_rotation", "rotate_photos"):
+    for key in ("fill", "auto_rotation"):
         if isinstance(raw.get(key), bool):
             s[key] = raw[key]
     return s

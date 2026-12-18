@@ -49,9 +49,10 @@ uv run hexcollage --fill   # repeat images so the last page is full too
 | `--hex-size` | `40` | inscribed circle diameter, mm |
 | `--gap` | `1` | gap between hexagons, mm |
 | `--margin` | `5` | page margin, mm |
-| `--rotation` | `0` | rotate the honeycomb, degrees |
-| `--auto-rotation` | off | pick the rotation that fits the most hexagons |
-| `--keep-photos-upright` | off | rotate only the hexagons, not the photos (photos rotate with the hexagon by default) |
+| `--rotation` | `0` | placement of the hexagons on the page, degrees (used when auto is off) |
+| `--auto-rotation` | on | place the hexagons at the angle that fits the most per page |
+| `--photo-rotation` | `30` | photo angle inside its hexagon (photo is fixed to the hexagon; 0 = bottom on a corner, 30 = bottom on an edge) |
+| `--no-auto-rotation` | off | use `--rotation` as given instead of the best fit |
 | `--border` | `0` | outline thickness in px (drawn inside the hexagon) |
 | `--border-color` | `#000000` | outline colour |
 | `--ppi` | `300` | output resolution (PPI) |

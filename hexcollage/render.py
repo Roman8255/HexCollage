@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import colorsys
+import math
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageOps
@@ -45,6 +46,40 @@ def load_cover(item: Item, w: int, h: int) -> Image.Image:
         return ImageOps.fit(im, (w, h), Image.LANCZOS, centering=(0.5, 0.5))
 
 
+def place_photo(item, w, h, cell, x0, y0, px_per_mm, apothem, rotation, photo_rotation, background):
+    """Photo for one hexagon, as a w x h canvas (hexagon bounding box).
+
+    The photo is fixed to its hexagon: it turns with the hexagon on the page and is additionally
+    turned by photo_rotation inside it. It is scaled as little as possible (no crop beyond what
+    is needed) so that it still covers the whole hexagon.
+    """
+    if isinstance(item, tuple):
+        return Image.new("RGB", (w, h), item)
+    angle = rotation + photo_rotation  # clockwise on the page
+    circ = apothem * 2 / math.sqrt(3) * px_per_mm
+    with Image.open(item) as im:
+        m = int(2 * circ) + 2
+        im.draft("RGB", (m, m))  # fast down-scaled JPEG decode; no-op for other formats
+        im = ImageOps.exif_transpose(im).convert("RGB")
+    aspect = im.width / im.height
+    # hexagon corners in the photo's own frame
+    xs, ys = [], []
+    for k in range(6):
+        phi = math.radians(30 - photo_rotation + 60 * k)
+        xs.append(abs(circ * math.cos(phi)))
+        ys.append(abs(circ * math.sin(phi)))
+    ph = math.ceil(2 * max(max(ys), max(xs) / aspect)) + 2
+    pw = math.ceil(ph * aspect)
+    im = im.resize((pw, ph), Image.LANCZOS)
+    if angle % 360:
+        im = im.rotate(-angle, Image.BICUBIC, expand=True, fillcolor=background)
+    canvas = Image.new("RGB", (w, h), background)
+    cx = cell.cx * px_per_mm - x0
+    cy = cell.cy * px_per_mm - y0
+    canvas.paste(im, (round(cx - im.width / 2), round(cy - im.height / 2)))
+    return canvas
+
+
 def page_items(images: list[Path], n: int, per_page: int, fill: bool) -> list[Path]:
     chunk = images[n * per_page:(n + 1) * per_page]
     if fill and chunk and len(chunk) < per_page:
@@ -62,7 +97,7 @@ def render_page(
     background: str,
     border_px: float = 0,
     border_color: str = "#000000",
-    rotate_photos: bool = True,
+    photo_rotation: float = 0.0,
 ) -> Image.Image:
     page = Image.new("RGB", page_px, background)
     for cell, item in zip(cells, items):
@@ -78,15 +113,7 @@ def render_page(
             [((x - x0) * SS, (y - y0) * SS) for x, y in zip(xs, ys)], fill=255
         )
         mask = mask.resize((w, h), Image.LANCZOS)
-        if rotate_photos and rotation % 360:
-            # photo turns together with its hexagon: cover a square that contains the hexagon
-            # in any orientation, rotate it, and centre it on the cell
-            side = int(2 * apothem * 2 / 3 ** 0.5 * px_per_mm) + 2
-            tile = load_cover(item, side, side).rotate(-rotation, Image.BICUBIC)
-            photo = Image.new("RGB", (w, h), background)
-            photo.paste(tile, (round(cell.cx * px_per_mm - x0 - side / 2), round(cell.cy * px_per_mm - y0 - side / 2)))
-        else:
-            photo = load_cover(item, w, h)
+        photo = place_photo(item, w, h, cell, x0, y0, px_per_mm, apothem, rotation, photo_rotation, background)
         page.paste(photo, (x0, y0), mask)
 
         inner_apo = apothem - border_px / px_per_mm

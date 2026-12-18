@@ -31,7 +31,7 @@ def _render(s: dict, p: dict, items, dpi: float):
         raise ValueError("Output would be too large - lower the DPI or paper size.")
     border = s["border_width"] * dpi / s["dpi"]  # keep the same physical thickness in previews
     return render_page(p["cells"], items, page_px, px_per_mm, s["hex_size"] / 2, p["rotation"],
-                       s["background"], border, s["border_color"], s["rotate_photos"])
+                       s["background"], border, s["border_color"], s["photo_rotation"])
 
 
 def preview(s: dict, page: int, input_dir: Path = INPUT_DIR, dpi: float = 110):

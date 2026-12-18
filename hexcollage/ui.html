@@ -41,11 +41,15 @@
   <h2>Hexagón</h2>
   <label><span>Veľkosť – vpísaná kružnica (mm)</span><input type="number" id="hex_size" min="5" max="500" step="0.5"></label>
   <label><span>Medzera (mm)</span><input type="number" id="gap" min="0" max="50" step="0.1"></label>
-  <label><span>Rotácia (°)</span>
+  <label><span>Rotácia hexagónov (°)</span>
     <span class="row"><input type="range" id="rotation" min="-90" max="90" step="1" style="width:90px"><input type="number" id="rotation_num" step="1"></span></label>
-  <label><span>Auto – najviac hexagónov na strane</span><input type="checkbox" id="auto_rotation"></label>
-  <label><span>Fotka sa otáča s hexagónom</span><input type="checkbox" id="rotate_photos"></label>
-  <div class="hint">0° = špicom hore, 30° = plochou stranou hore.</div>
+  <label><span>Auto – umiestnenie, kde sa zmestí najviac</span><input type="checkbox" id="auto_rotation"></label>
+  <div class="hint">Hexagóny sa môžu na papieri natočiť ľubovoľne; auto nájde uhol s najviac kusmi.</div>
+
+  <h2>Fotka v hexagóne</h2>
+  <label><span>Natočenie fotky (°)</span>
+    <span class="row"><input type="range" id="photo_rotation" min="-180" max="180" step="1" style="width:90px"><input type="number" id="photo_rotation_num" step="1"></span></label>
+  <div class="hint">Fotka je pevne spojená s hexagónom a točí sa s ním. 0° = spodok fotky v rohu hexagónu, 30° = spodok fotky na hrane.</div>
 
   <h2>Obrys</h2>
   <label><span>Hrúbka (px)</span><input type="number" id="border_width" min="0" max="500" step="1"></label>
@@ -68,7 +72,7 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const KEYS = ['paper','orientation','custom_width','custom_height','margin','hex_size','gap','rotation','auto_rotation','rotate_photos','border_width','border_color','dpi','background','fill'];
+const KEYS = ['paper','orientation','custom_width','custom_height','margin','hex_size','gap','rotation','auto_rotation','photo_rotation','border_width','border_color','dpi','background','fill'];
 let page = 1, pages = 1, timer, loaded = false, info = null;
 
 function read() {
@@ -81,7 +85,7 @@ function read() {
 }
 function write(s) {
   for (const k of KEYS) { const e = $(k); if (e.type === 'checkbox') e.checked = s[k]; else e.value = s[k]; }
-  $('rotation_num').value = s.rotation;
+  $('rotation_num').value = s.rotation; $('photo_rotation_num').value = s.photo_rotation;
 }
 function toggles() {
   const custom = $('paper').value === 'Custom';
@@ -147,6 +151,8 @@ async function init() {
   for (const k of KEYS) $(k).addEventListener('input', changed);
   $('rotation').addEventListener('input', () => $('rotation_num').value = $('rotation').value);
   $('rotation_num').addEventListener('input', () => { $('rotation').value = $('rotation_num').value; changed(); });
+  $('photo_rotation').addEventListener('input', () => $('photo_rotation_num').value = $('photo_rotation').value);
+  $('photo_rotation_num').addEventListener('input', () => { $('photo_rotation').value = $('photo_rotation_num').value; changed(); });
 }
 $('back').onclick = () => { page = Math.max(1, page - 1); applyInfo(info); sync(); };
 $('next').onclick = () => { page = Math.min(pages, page + 1); applyInfo(info); sync(); };
