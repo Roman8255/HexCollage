@@ -50,6 +50,8 @@ uv run hexcollage --fill   # repeat images so the last page is full too
 | `--gap` | `1` | gap between hexagons, mm |
 | `--margin` | `5` | page margin, mm |
 | `--rotation` | `0` | rotate the honeycomb, degrees |
+| `--auto-rotation` | off | pick the rotation that fits the most hexagons |
+| `--keep-photos-upright` | off | rotate only the hexagons, not the photos (photos rotate with the hexagon by default) |
 | `--border` | `0` | outline thickness in px (drawn inside the hexagon) |
 | `--border-color` | `#000000` | outline colour |
 | `--ppi` | `300` | output resolution (PPI) |

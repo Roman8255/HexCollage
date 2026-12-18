@@ -43,6 +43,8 @@
   <label><span>Medzera (mm)</span><input type="number" id="gap" min="0" max="50" step="0.1"></label>
   <label><span>Rotácia (°)</span>
     <span class="row"><input type="range" id="rotation" min="-90" max="90" step="1" style="width:90px"><input type="number" id="rotation_num" step="1"></span></label>
+  <label><span>Auto – najviac hexagónov na strane</span><input type="checkbox" id="auto_rotation"></label>
+  <label><span>Fotka sa otáča s hexagónom</span><input type="checkbox" id="rotate_photos"></label>
   <div class="hint">0° = špicom hore, 30° = plochou stranou hore.</div>
 
   <h2>Obrys</h2>
@@ -66,7 +68,7 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const KEYS = ['paper','orientation','custom_width','custom_height','margin','hex_size','gap','rotation','border_width','border_color','dpi','background','fill'];
+const KEYS = ['paper','orientation','custom_width','custom_height','margin','hex_size','gap','rotation','auto_rotation','rotate_photos','border_width','border_color','dpi','background','fill'];
 let page = 1, pages = 1, timer, loaded = false, info = null;
 
 function read() {
@@ -85,6 +87,7 @@ function toggles() {
   const custom = $('paper').value === 'Custom';
   $('customRow').classList.toggle('hidden', !custom);
   $('orientRow').classList.toggle('hidden', custom);
+  $('rotation').disabled = $('rotation_num').disabled = $('auto_rotation').checked;
 }
 function status(text, err) { const s = $('status'); s.textContent = text; s.className = err ? 'err' : ''; }
 
@@ -94,9 +97,9 @@ function applyInfo(st) {
   $('pageLabel').textContent = `Strana ${page} / ${pages}`;
   $('back').disabled = page <= 1; $('next').disabled = page >= pages;
   if (!st.per_page) { status('Hexagón sa nezmestí na stranu – zmenši veľkosť alebo okraj', true); return; }
-  status(st.images
+  status((st.settings.auto_rotation ? `Auto rotácia: ${st.rotation}° · ` : '') + (st.images
     ? `${st.images} obrázkov · ${st.per_page} hexagónov na stranu · ${st.pages} strán · ${st.width}×${st.height} mm`
-    : `Žiadne obrázky v input/ – zobrazená ukážka rozloženia (${st.per_page} hexagónov)`);
+    : `Žiadne obrázky v input/ – zobrazená ukážka rozloženia (${st.per_page} hexagónov)`));
 }
 
 const JSON_POST = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body });

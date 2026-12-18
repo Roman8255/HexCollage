@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from .layout import compute_grid
+from .layout import best_rotation, compute_grid
 from .render import list_images, page_items, placeholder, render_page
 from .settings import ROOT, page_size
 
@@ -15,10 +15,11 @@ MAX_PIXELS = 250_000_000
 
 def plan(s: dict, n_images: int) -> dict:
     w, h = page_size(s)
-    cells = compute_grid(w, h, s["hex_size"], s["gap"], s["margin"], s["rotation"])
+    rotation = best_rotation(w, h, s["hex_size"], s["gap"], s["margin"]) if s["auto_rotation"] else s["rotation"]
+    cells = compute_grid(w, h, s["hex_size"], s["gap"], s["margin"], rotation)
     per_page = len(cells)
     return {
-        "width": w, "height": h, "cells": cells, "per_page": per_page,
+        "width": w, "height": h, "cells": cells, "per_page": per_page, "rotation": rotation,
         "pages": max(1, math.ceil(n_images / per_page)) if per_page else 0,
     }
 
@@ -29,8 +30,8 @@ def _render(s: dict, p: dict, items, dpi: float):
     if page_px[0] * page_px[1] > MAX_PIXELS:
         raise ValueError("Output would be too large - lower the DPI or paper size.")
     border = s["border_width"] * dpi / s["dpi"]  # keep the same physical thickness in previews
-    return render_page(p["cells"], items, page_px, px_per_mm, s["hex_size"] / 2, s["rotation"],
-                       s["background"], border, s["border_color"])
+    return render_page(p["cells"], items, page_px, px_per_mm, s["hex_size"] / 2, p["rotation"],
+                       s["background"], border, s["border_color"], s["rotate_photos"])
 
 
 def preview(s: dict, page: int, input_dir: Path = INPUT_DIR, dpi: float = 110):

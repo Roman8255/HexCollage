@@ -24,6 +24,8 @@ def main() -> None:
     p.add_argument("--gap", type=float, help=f"gap between hexagons, mm (default {d['gap']:g})")
     p.add_argument("--margin", type=float, help=f"page margin, mm (default {d['margin']:g})")
     p.add_argument("--rotation", type=float, help=f"rotate the honeycomb, degrees (default {d['rotation']:g})")
+    p.add_argument("--auto-rotation", action="store_true", help="choose the rotation that fits the most hexagons")
+    p.add_argument("--keep-photos-upright", action="store_true", help="rotate only the hexagons, not the photos")
     p.add_argument("--ppi", "--dpi", dest="dpi", type=int, help=f"output resolution in PPI (default {d['dpi']})")
     p.add_argument("--border", type=int, dest="border_width", help=f"outline thickness in px (default {d['border_width']})")
     p.add_argument("--border-color", dest="border_color", help=f"outline colour (default {d['border_color']})")
@@ -44,6 +46,10 @@ def main() -> None:
             raw[key] = getattr(a, key)
     if a.flat_top:
         raw["rotation"] = raw["rotation"] + 30
+    if a.auto_rotation:
+        raw["auto_rotation"] = True
+    if a.keep_photos_upright:
+        raw["rotate_photos"] = False
     if a.fill:
         raw["fill"] = True
     s = st.sanitize(raw)

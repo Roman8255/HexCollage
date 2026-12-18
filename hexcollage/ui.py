@@ -30,6 +30,7 @@ def state() -> dict:
         "images": len(list_images(INPUT_DIR)),
         "per_page": p["per_page"],
         "pages": p["pages"],
+        "rotation": p["rotation"],
         "width": p["width"],
         "height": p["height"],
     }

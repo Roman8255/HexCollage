@@ -62,6 +62,7 @@ def render_page(
     background: str,
     border_px: float = 0,
     border_color: str = "#000000",
+    rotate_photos: bool = True,
 ) -> Image.Image:
     page = Image.new("RGB", page_px, background)
     for cell, item in zip(cells, items):
@@ -77,7 +78,16 @@ def render_page(
             [((x - x0) * SS, (y - y0) * SS) for x, y in zip(xs, ys)], fill=255
         )
         mask = mask.resize((w, h), Image.LANCZOS)
-        page.paste(load_cover(item, w, h), (x0, y0), mask)
+        if rotate_photos and rotation % 360:
+            # photo turns together with its hexagon: cover a square that contains the hexagon
+            # in any orientation, rotate it, and centre it on the cell
+            side = int(2 * apothem * 2 / 3 ** 0.5 * px_per_mm) + 2
+            tile = load_cover(item, side, side).rotate(-rotation, Image.BICUBIC)
+            photo = Image.new("RGB", (w, h), background)
+            photo.paste(tile, (round(cell.cx * px_per_mm - x0 - side / 2), round(cell.cy * px_per_mm - y0 - side / 2)))
+        else:
+            photo = load_cover(item, w, h)
+        page.paste(photo, (x0, y0), mask)
 
         inner_apo = apothem - border_px / px_per_mm
         if border_px > 0 and inner_apo > 0:

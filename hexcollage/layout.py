@@ -101,3 +101,19 @@ def compute_grid(
     # Reading order on the page (top to bottom, left to right), also when rotated.
     placed = sorted(((x + sx, y + sy) for x, y in best), key=lambda c: (round((c[1] - top) / pitch_y), c[0]))
     return tuple(Hex(x, y) for x, y in placed)
+
+
+@lru_cache(maxsize=32)
+def best_rotation(page_w: float, page_h: float, hex_d: float, gap: float, margin: float) -> float:
+    """Rotation (degrees) of the honeycomb that fits the most hexagons on the page.
+
+    The lattice has 60-degree symmetry and the page is mirror-symmetric, so 0..30 covers everything.
+    Ties prefer the smallest angle.
+    """
+    def count(a: float, samples: int) -> int:
+        return len(compute_grid(page_w, page_h, hex_d, gap, margin, a, samples))
+
+    coarse = {float(a): count(float(a), 4) for a in range(0, 31)}
+    best = max(coarse, key=lambda a: (coarse[a], -a))
+    fine = {a: count(a, 4) for a in (best + d * 0.25 for d in range(-4, 5)) if 0 <= a <= 30}
+    return max(fine, key=lambda a: (fine[a], -a))
