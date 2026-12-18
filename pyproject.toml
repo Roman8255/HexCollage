@@ -12,6 +12,7 @@ heic = ["pillow-heif"]
 
 [project.scripts]
 hexcollage = "hexcollage.cli:main"
+hexcollage-ui = "hexcollage.ui:main"
 
 [build-system]
 requires = ["hatchling"]

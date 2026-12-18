@@ -1,0 +1,68 @@
+"""Glue between settings, layout and rendering - used by both CLI and UI."""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from .layout import compute_grid
+from .render import list_images, page_items, placeholder, render_page
+from .settings import ROOT, page_size
+
+INPUT_DIR = ROOT / "input"
+OUTPUT_DIR = ROOT / "output"
+MAX_PIXELS = 250_000_000
+
+
+def plan(s: dict, n_images: int) -> dict:
+    w, h = page_size(s)
+    cells = compute_grid(w, h, s["hex_size"], s["gap"], s["margin"], s["rotation"])
+    per_page = len(cells)
+    return {
+        "width": w, "height": h, "cells": cells, "per_page": per_page,
+        "pages": max(1, math.ceil(n_images / per_page)) if per_page else 0,
+    }
+
+
+def _render(s: dict, p: dict, items, dpi: float):
+    px_per_mm = dpi / 25.4
+    page_px = (round(p["width"] * px_per_mm), round(p["height"] * px_per_mm))
+    if page_px[0] * page_px[1] > MAX_PIXELS:
+        raise ValueError("Output would be too large - lower the DPI or paper size.")
+    border = s["border_width"] * dpi / s["dpi"]  # keep the same physical thickness in previews
+    return render_page(p["cells"], items, page_px, px_per_mm, s["hex_size"] / 2, s["rotation"],
+                       s["background"], border, s["border_color"])
+
+
+def preview(s: dict, page: int, input_dir: Path = INPUT_DIR, dpi: float = 110):
+    images = list_images(input_dir)
+    p = plan(s, len(images))
+    if not p["per_page"]:
+        raise ValueError("Hexagon does not fit on the page.")
+    if images:
+        page = min(max(page, 1), p["pages"])
+        items = page_items(images, page - 1, p["per_page"], s["fill"])
+    else:
+        items = [placeholder(i, p["per_page"]) for i in range(p["per_page"])]
+    return _render(s, p, items, dpi)
+
+
+def generate(s: dict, input_dir: Path = INPUT_DIR, output_dir: Path = OUTPUT_DIR, log=print) -> list[Path]:
+    images = list_images(input_dir)
+    if not images:
+        raise ValueError(f"No images in {input_dir}")
+    p = plan(s, len(images))
+    if not p["per_page"]:
+        raise ValueError("Hexagon does not fit on the page - reduce hex size or margin.")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for old in output_dir.glob("page_[0-9][0-9][0-9].png"):  # stale pages of earlier runs
+        old.unlink()
+    log(f"{len(images)} images, paper {p['width']:g}x{p['height']:g} mm, "
+        f"{p['per_page']} hexagons/page, {p['pages']} page(s)")
+    written = []
+    for n in range(p["pages"]):
+        img = _render(s, p, page_items(images, n, p["per_page"], s["fill"]), s["dpi"])
+        out = output_dir / f"page_{n + 1:03d}.png"
+        img.save(out, dpi=(s["dpi"], s["dpi"]))
+        log(f"  wrote {out}")
+        written.append(out)
+    return written

@@ -5,7 +5,7 @@ Turns a folder of photos into printable **hexagon collages** (honeycomb layout) 
 - Paper size: default A4 landscape, 297 × 210 mm (`--paper`, `--width/--height`, `--portrait`)
 - Hexagon size = diameter of the **inscribed circle** (flat-to-flat), default 40 mm
 - Gap between hexagons: default 1 mm
-- Images are taken from `input/`, cropped to fill each hexagon, and written to `output/` as `page_001.png`, `page_002.png`, … (as many pages as needed)
+- Images are taken from `input/`, cropped to fill each hexagon, and written to `output/` as `page_001.png`, `page_002.png`, … (as many pages as needed; old `page_NNN.png` files are replaced on each run)
 
 ## Setup
 
@@ -15,7 +15,17 @@ Uses [uv](https://docs.astral.sh/uv/):
 uv sync            # optional HEIC support: uv sync --extra heic
 ```
 
-## Usage
+## UI (easiest)
+
+```bash
+uv run hexcollage-ui
+```
+
+Opens a local page in your browser (http://127.0.0.1:8765) with all settings, a live preview and a **Generate PNG** button.
+Settings are saved automatically to `settings.json` and restored next time (the CLI uses them as defaults too).
+Settings: paper, orientation, margin, hexagon size, gap, **rotation**, **outline thickness (px) + colour**, **PPI**, background, repeat images.
+
+## CLI
 
 Put images in `input/`, then:
 
@@ -39,8 +49,11 @@ uv run hexcollage --fill   # repeat images so the last page is full too
 | `--hex-size` | `40` | inscribed circle diameter, mm |
 | `--gap` | `1` | gap between hexagons, mm |
 | `--margin` | `5` | page margin, mm |
-| `--dpi` | `300` | output resolution |
-| `--flat-top` | off | flat-top instead of pointy-top hexagons |
+| `--rotation` | `0` | rotate the honeycomb, degrees |
+| `--border` | `0` | outline thickness in px (drawn inside the hexagon) |
+| `--border-color` | `#000000` | outline colour |
+| `--ppi` | `300` | output resolution (PPI) |
+| `--flat-top` | off | same as rotation +30° |
 | `--background` | `white` | page colour |
 | `--fill` | off | cycle images to fill every hexagon |
 

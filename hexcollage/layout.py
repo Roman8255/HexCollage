@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from functools import lru_cache
 
 SQRT3 = math.sqrt(3)
+EPS = 1e-6
 
 
 @dataclass(frozen=True)
@@ -12,70 +14,90 @@ class Hex:
     cx: float
     cy: float
 
-    def points(self, apothem: float, flat_top: bool) -> list[tuple[float, float]]:
-        """Corner points of a hexagon with the given inscribed-circle radius."""
+    def points(self, apothem: float, rotation: float = 0.0) -> list[tuple[float, float]]:
+        """Corner points of a hexagon with the given inscribed-circle radius.
+
+        rotation 0 = pointy-top, 30 = flat-top (degrees, clockwise on the page).
+        """
         r = apothem * 2 / SQRT3  # circumradius
-        start = 0 if flat_top else 30
         return [
             (
-                self.cx + r * math.cos(math.radians(start + 60 * i)),
-                self.cy + r * math.sin(math.radians(start + 60 * i)),
+                self.cx + r * math.cos(math.radians(30 + rotation + 60 * i)),
+                self.cy + r * math.sin(math.radians(30 + rotation + 60 * i)),
             )
             for i in range(6)
         ]
 
 
+@lru_cache(maxsize=32)
 def compute_grid(
     page_w: float,
     page_h: float,
     hex_d: float,
     gap: float,
     margin: float,
-    flat_top: bool = False,
-) -> list[Hex]:
+    rotation: float = 0.0,
+    samples: int = 4,
+) -> tuple[Hex, ...]:
     """Return centres of all hexagons that fit fully inside the printable area.
 
-    hex_d  -- diameter of the inscribed circle (flat-to-flat distance)
-    gap    -- distance between the flat sides of neighbouring hexagons
+    hex_d    -- diameter of the inscribed circle (flat-to-flat distance)
+    gap      -- distance between the flat sides of neighbouring hexagons
+    rotation -- rotation of the whole honeycomb in degrees (0 = pointy-top rows)
     """
-    if flat_top:
-        # Build the pointy-top grid on a transposed page, then swap x/y back.
-        return [Hex(h.cy, h.cx) for h in compute_grid(page_h, page_w, hex_d, gap, margin, False)]
-
     apo = hex_d / 2
     circ = apo * 2 / SQRT3
-    pitch_x = hex_d + gap                 # distance between neighbours in a row
-    pitch_y = pitch_x * SQRT3 / 2         # distance between rows
+    pitch_x = hex_d + gap
+    pitch_y = pitch_x * SQRT3 / 2
 
-    avail_w = page_w - 2 * margin
-    avail_h = page_h - 2 * margin
-    if avail_w < hex_d or avail_h < 2 * circ:
-        return []
+    left, right = margin, page_w - margin
+    top, bottom = margin, page_h - margin
+    if right - left < hex_d or bottom - top < hex_d:
+        return ()
 
-    # Try both row offsets; keep the one that fits more hexagons.
-    best: list[Hex] = []
-    for first_row_shifted in (False, True):
-        rows = int((avail_h - 2 * circ) // pitch_y) + 1
-        # per-row count depends on shift; compute the total extent first
-        row_counts = []
-        for r in range(rows):
-            shifted = (r % 2 == 1) != first_row_shifted
-            usable = avail_w - (pitch_x / 2 if shifted else 0)
-            row_counts.append(int((usable - hex_d) // pitch_x) + 1 if usable >= hex_d else 0)
-        if not any(row_counts):
-            continue
-        max_x_extent = max(
-            (n - 1) * pitch_x + hex_d + (pitch_x / 2 if ((r % 2 == 1) != first_row_shifted) else 0)
-            for r, n in enumerate(row_counts) if n
-        )
-        grid_h = (rows - 1) * pitch_y + 2 * circ
-        x0 = margin + (avail_w - max_x_extent) / 2 + apo
-        y0 = margin + (avail_h - grid_h) / 2 + circ
-        cells: list[Hex] = []
-        for r, n in enumerate(row_counts):
-            shifted = (r % 2 == 1) != first_row_shifted
-            for c in range(n):
-                cells.append(Hex(x0 + c * pitch_x + (pitch_x / 2 if shifted else 0), y0 + r * pitch_y))
-        if len(cells) > len(best):
-            best = cells
-    return best
+    cx, cy = page_w / 2, page_h / 2
+    reach = math.hypot(page_w, page_h) / 2 + circ
+    nrows = int(reach / pitch_y) + 2
+    ncols = int(reach / pitch_x) + 2
+    th = math.radians(rotation)
+    cos_t, sin_t = math.cos(th), math.sin(th)
+    corners = [
+        (circ * math.cos(math.radians(30 + rotation + 60 * k)),
+         circ * math.sin(math.radians(30 + rotation + 60 * k)))
+        for k in range(6)
+    ]
+
+    best: list[tuple[float, float]] = []
+    # The lattice repeats every (pitch_x, 2*pitch_y): try several phases and keep the best.
+    for a in range(samples):
+        for b in range(samples):
+            ox, oy = pitch_x * a / samples, 2 * pitch_y * b / samples
+            cells: list[tuple[float, float]] = []
+            for i in range(-nrows, nrows + 1):
+                for j in range(-ncols, ncols + 1):
+                    lx = (j + 0.5 * (i % 2)) * pitch_x + ox
+                    ly = i * pitch_y + oy
+                    x = cx + lx * cos_t - ly * sin_t
+                    y = cy + lx * sin_t + ly * cos_t
+                    if x < left or x > right or y < top or y > bottom:
+                        continue
+                    if all(
+                        left - EPS <= x + dx <= right + EPS and top - EPS <= y + dy <= bottom + EPS
+                        for dx, dy in corners
+                    ):
+                        cells.append((x, y))
+            if len(cells) > len(best):
+                best = cells
+
+    if not best:
+        return ()
+    # Centre the used area inside the printable rectangle.
+    min_x = min(x + dx for x, y in best for dx, _ in corners)
+    max_x = max(x + dx for x, y in best for dx, _ in corners)
+    min_y = min(y + dy for x, y in best for _, dy in corners)
+    max_y = max(y + dy for x, y in best for _, dy in corners)
+    sx = (left + right) / 2 - (min_x + max_x) / 2
+    sy = (top + bottom) / 2 - (min_y + max_y) / 2
+    # Reading order on the page (top to bottom, left to right), also when rotated.
+    placed = sorted(((x + sx, y + sy) for x, y in best), key=lambda c: (round((c[1] - top) / pitch_y), c[0]))
+    return tuple(Hex(x, y) for x, y in placed)

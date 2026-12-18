@@ -11,4 +11,7 @@ output/*
 !input/.gitkeep
 !output/.gitkeep
 
+# personal UI settings
+settings.json
+
 .DS_Store
