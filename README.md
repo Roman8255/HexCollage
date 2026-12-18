@@ -9,27 +9,26 @@ Turns a folder of photos into printable **hexagon collages** (honeycomb layout) 
 
 ## Setup
 
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-```
+Uses [uv](https://docs.astral.sh/uv/):
 
-(Optional HEIC support: `.venv/bin/pip install pillow-heif`)
+```bash
+uv sync            # optional HEIC support: uv sync --extra heic
+```
 
 ## Usage
 
 Put images in `input/`, then:
 
 ```bash
-.venv/bin/python -m hexcollage
+uv run hexcollage
 ```
 
 Options:
 
 ```bash
-.venv/bin/python -m hexcollage --hex-size 30 --gap 1 --paper A3 --dpi 300
-.venv/bin/python -m hexcollage --flat-top --margin 10 --background black
-.venv/bin/python -m hexcollage --fill   # repeat images so the last page is full too
+uv run hexcollage --hex-size 30 --gap 1 --paper A3 --dpi 300
+uv run hexcollage --flat-top --margin 10 --background black
+uv run hexcollage --fill   # repeat images so the last page is full too
 ```
 
 | Option | Default | Meaning |
