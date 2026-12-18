@@ -23,14 +23,11 @@ def main() -> None:
     p.add_argument("--hex-size", type=float, help=f"diameter of inscribed circle, mm (default {d['hex_size']:g})")
     p.add_argument("--gap", type=float, help=f"gap between hexagons, mm (default {d['gap']:g})")
     p.add_argument("--margin", type=float, help=f"page margin, mm (default {d['margin']:g})")
-    p.add_argument("--rotation", type=float, help=f"rotate the honeycomb, degrees (default {d['rotation']:g})")
-    p.add_argument("--auto-rotation", action="store_true", help="choose the hexagon placement that fits the most")
-    p.add_argument("--no-auto-rotation", action="store_true", help="use --rotation as given")
-    p.add_argument("--photo-rotation", type=float, help=f"photo angle inside its hexagon, degrees (default {d['photo_rotation']:g}; 30 = bottom on a hexagon edge)")
+    p.add_argument("--rotation", "--photo-rotation", dest="photo_rotation", type=float,
+                   help=f"photo angle inside its hexagon, degrees (default {d['photo_rotation']:g}; 0 = bottom at a corner, 30 = bottom on an edge)")
     p.add_argument("--ppi", "--dpi", dest="dpi", type=int, help=f"output resolution in PPI (default {d['dpi']})")
     p.add_argument("--border", type=int, dest="border_width", help=f"outline thickness in px (default {d['border_width']})")
     p.add_argument("--border-color", dest="border_color", help=f"outline colour (default {d['border_color']})")
-    p.add_argument("--flat-top", action="store_true", help="flat-top hexagons (= rotation + 30)")
     p.add_argument("--background", help=f"background colour (default {d['background']})")
     p.add_argument("--fill", action="store_true", help="repeat images so every hexagon on every page is filled")
     a = p.parse_args()
@@ -42,18 +39,9 @@ def main() -> None:
         raw.update(paper="Custom", custom_width=a.width, custom_height=a.height)
     if a.portrait:
         raw["orientation"] = "portrait"
-    for key in ("hex_size", "gap", "margin", "rotation", "dpi", "border_width", "border_color", "background"):
+    for key in ("hex_size", "gap", "margin", "dpi", "border_width", "border_color", "background"):
         if getattr(a, key) is not None:
             raw[key] = getattr(a, key)
-    if a.flat_top:
-        raw["rotation"] = raw["rotation"] + 30
-        raw["auto_rotation"] = False
-    if a.auto_rotation:
-        raw["auto_rotation"] = True
-    if a.rotation is not None and not a.auto_rotation:
-        raw["auto_rotation"] = False  # an explicit --rotation means manual placement
-    if a.no_auto_rotation:
-        raw["auto_rotation"] = False
     if a.photo_rotation is not None:
         raw["photo_rotation"] = a.photo_rotation
     if a.fill:

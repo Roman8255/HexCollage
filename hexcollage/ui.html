@@ -41,15 +41,12 @@
   <h2>Hexagón</h2>
   <label><span>Veľkosť – vpísaná kružnica (mm)</span><input type="number" id="hex_size" min="5" max="500" step="0.5"></label>
   <label><span>Medzera (mm)</span><input type="number" id="gap" min="0" max="50" step="0.1"></label>
-  <label><span>Rotácia hexagónov (°)</span>
-    <span class="row"><input type="range" id="rotation" min="-90" max="90" step="1" style="width:90px"><input type="number" id="rotation_num" step="1"></span></label>
-  <label><span>Auto – umiestnenie, kde sa zmestí najviac</span><input type="checkbox" id="auto_rotation"></label>
-  <div class="hint">Hexagóny sa môžu na papieri natočiť ľubovoľne; auto nájde uhol s najviac kusmi.</div>
+  <div class="hint">Hexagóny sa na papier rozložia vždy tak, aby sa ich zmestilo čo najviac.</div>
 
   <h2>Fotka v hexagóne</h2>
-  <label><span>Natočenie fotky (°)</span>
+  <label><span>Rotácia fotky v hexagóne (°)</span>
     <span class="row"><input type="range" id="photo_rotation" min="-180" max="180" step="1" style="width:90px"><input type="number" id="photo_rotation_num" step="1"></span></label>
-  <div class="hint">Fotka je pevne spojená s hexagónom a točí sa s ním. 0° = spodok fotky v rohu hexagónu, 30° = spodok fotky na hrane.</div>
+  <div class="hint">Fotka je pevne spojená s hexagónom. 0° = spodok fotky pri rohu (špici) hexagónu, 30° = spodok fotky na hrane. Rozloženie hexagónov sa tým nemení.</div>
 
   <h2>Obrys</h2>
   <label><span>Hrúbka (px)</span><input type="number" id="border_width" min="0" max="500" step="1"></label>
@@ -72,7 +69,7 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const KEYS = ['paper','orientation','custom_width','custom_height','margin','hex_size','gap','rotation','auto_rotation','photo_rotation','border_width','border_color','dpi','background','fill'];
+const KEYS = ['paper','orientation','custom_width','custom_height','margin','hex_size','gap','photo_rotation','border_width','border_color','dpi','background','fill'];
 let page = 1, pages = 1, timer, loaded = false, info = null;
 
 function read() {
@@ -85,13 +82,12 @@ function read() {
 }
 function write(s) {
   for (const k of KEYS) { const e = $(k); if (e.type === 'checkbox') e.checked = s[k]; else e.value = s[k]; }
-  $('rotation_num').value = s.rotation; $('photo_rotation_num').value = s.photo_rotation;
+  $('photo_rotation_num').value = s.photo_rotation;
 }
 function toggles() {
   const custom = $('paper').value === 'Custom';
   $('customRow').classList.toggle('hidden', !custom);
   $('orientRow').classList.toggle('hidden', custom);
-  $('rotation').disabled = $('rotation_num').disabled = $('auto_rotation').checked;
 }
 function status(text, err) { const s = $('status'); s.textContent = text; s.className = err ? 'err' : ''; }
 
@@ -101,9 +97,9 @@ function applyInfo(st) {
   $('pageLabel').textContent = `Strana ${page} / ${pages}`;
   $('back').disabled = page <= 1; $('next').disabled = page >= pages;
   if (!st.per_page) { status('Hexagón sa nezmestí na stranu – zmenši veľkosť alebo okraj', true); return; }
-  status((st.settings.auto_rotation ? `Auto rotácia: ${st.rotation}° · ` : '') + (st.images
+  status(st.images
     ? `${st.images} obrázkov · ${st.per_page} hexagónov na stranu · ${st.pages} strán · ${st.width}×${st.height} mm`
-    : `Žiadne obrázky v input/ – zobrazená ukážka rozloženia (${st.per_page} hexagónov)`));
+    : `Žiadne obrázky v input/ – zobrazená ukážka rozloženia (${st.per_page} hexagónov)`);
 }
 
 const JSON_POST = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
@@ -149,8 +145,6 @@ async function init() {
   for (const p of [...st.papers, 'Custom']) $('paper').add(new Option(p === 'Custom' ? 'Vlastný' : p, p));
   write(st.settings); toggles(); applyInfo(st); await refresh().catch(() => {});
   for (const k of KEYS) $(k).addEventListener('input', changed);
-  $('rotation').addEventListener('input', () => $('rotation_num').value = $('rotation').value);
-  $('rotation_num').addEventListener('input', () => { $('rotation').value = $('rotation_num').value; changed(); });
   $('photo_rotation').addEventListener('input', () => $('photo_rotation_num').value = $('photo_rotation').value);
   $('photo_rotation_num').addEventListener('input', () => { $('photo_rotation').value = $('photo_rotation_num').value; changed(); });
 }

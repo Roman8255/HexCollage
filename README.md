@@ -23,7 +23,7 @@ uv run hexcollage-ui
 
 Opens a local page in your browser (http://127.0.0.1:8765) with all settings, a live preview and a **Generate PNG** button.
 Settings are saved automatically to `settings.json` and restored next time (the CLI uses them as defaults too).
-Settings: paper, orientation, margin, hexagon size, gap, **rotation**, **outline thickness (px) + colour**, **PPI**, background, repeat images.
+Settings: paper, orientation, margin, hexagon size, gap, **photo rotation inside the hexagon**, **outline thickness (px) + colour**, **PPI**, background, repeat images.
 
 ## CLI
 
@@ -37,7 +37,7 @@ Options:
 
 ```bash
 uv run hexcollage --hex-size 30 --gap 1 --paper A3 --dpi 300
-uv run hexcollage --flat-top --margin 10 --background black
+uv run hexcollage --rotation 30 --margin 10 --background black
 uv run hexcollage --fill   # repeat images so the last page is full too
 ```
 
@@ -49,14 +49,10 @@ uv run hexcollage --fill   # repeat images so the last page is full too
 | `--hex-size` | `40` | inscribed circle diameter, mm |
 | `--gap` | `1` | gap between hexagons, mm |
 | `--margin` | `5` | page margin, mm |
-| `--rotation` | `0` | placement of the hexagons on the page, degrees (used when auto is off) |
-| `--auto-rotation` | on | place the hexagons at the angle that fits the most per page |
-| `--photo-rotation` | `30` | photo angle inside its hexagon (photo is fixed to the hexagon; 0 = bottom on a corner, 30 = bottom on an edge) |
-| `--no-auto-rotation` | off | use `--rotation` as given instead of the best fit |
+| `--rotation` | `0` | rotation of the photo inside its hexagon: 0 = photo bottom at a corner, 30 = bottom on an edge |
 | `--border` | `0` | outline thickness in px (drawn inside the hexagon) |
 | `--border-color` | `#000000` | outline colour |
 | `--ppi` | `300` | output resolution (PPI) |
-| `--flat-top` | off | same as rotation +30° |
 | `--background` | `white` | page colour |
 | `--fill` | off | cycle images to fill every hexagon |
 

@@ -15,7 +15,7 @@ MAX_PIXELS = 250_000_000
 
 def plan(s: dict, n_images: int) -> dict:
     w, h = page_size(s)
-    rotation = best_rotation(w, h, s["hex_size"], s["gap"], s["margin"]) if s["auto_rotation"] else s["rotation"]
+    rotation = best_rotation(w, h, s["hex_size"], s["gap"], s["margin"])  # layout: always the best fit
     cells = compute_grid(w, h, s["hex_size"], s["gap"], s["margin"], rotation)
     per_page = len(cells)
     return {
