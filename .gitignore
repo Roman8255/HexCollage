@@ -1,0 +1,14 @@
+# dependencies
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.pyc
+
+# user data: keep folders, ignore contents
+input/*
+output/*
+!input/.gitkeep
+!output/.gitkeep
+
+.DS_Store
