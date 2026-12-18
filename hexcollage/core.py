@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from .layout import best_rotation, compute_grid
+from .layout import best_layout
 from .render import cover_geometry, image_aspect, list_images, page_items, placeholder, render_page
 from .settings import ROOT, page_size
 
@@ -15,8 +15,7 @@ MAX_PIXELS = 250_000_000
 
 def plan(s: dict, n_images: int) -> dict:
     w, h = page_size(s)
-    rotation = best_rotation(w, h, s["hex_size"], s["gap"], s["margin"])  # layout: always the best fit
-    cells = compute_grid(w, h, s["hex_size"], s["gap"], s["margin"], rotation)
+    cells, rotation = best_layout(w, h, s["hex_size"], s["gap"], s["margin"])  # layout: always the best fit
     per_page = len(cells)
     return {
         "width": w, "height": h, "cells": cells, "per_page": per_page, "rotation": rotation,

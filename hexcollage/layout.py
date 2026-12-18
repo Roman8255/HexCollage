@@ -117,3 +117,110 @@ def best_rotation(page_w: float, page_h: float, hex_d: float, gap: float, margin
     best = max(coarse, key=lambda a: (coarse[a], -a))
     fine = {a: count(a, 4) for a in (best + d * 0.25 for d in range(-4, 5)) if 0 <= a <= 30}
     return max(fine, key=lambda a: (fine[a], -a))
+
+
+# --- Loose (sheared) row layouts ------------------------------------------------------------
+# Neighbouring hexagons only have to keep at least `gap` between them; their edges do not have to
+# be parallel. Rows of hexagons may therefore be shifted against each other by any amount, and the
+# rows get closer the more they are shifted. This often fits one more hexagon than a honeycomb.
+
+def _hex_corners(cx: float, cy: float, circ: float) -> list[tuple[float, float]]:
+    return [
+        (cx + circ * math.cos(math.radians(30 + 60 * i)), cy + circ * math.sin(math.radians(30 + 60 * i)))
+        for i in range(6)
+    ]
+
+
+def _seg_dist(p, a, b) -> float:
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    t = ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy)
+    t = max(0.0, min(1.0, t))
+    return math.hypot(p[0] - (ax + t * dx), p[1] - (ay + t * dy))
+
+
+def _poly_distance(P, Q) -> float:
+    """Distance between two convex polygons (0 when they overlap)."""
+    for poly in (P, Q):
+        for i in range(len(poly)):
+            x1, y1 = poly[i]
+            x2, y2 = poly[(i + 1) % len(poly)]
+            nx, ny = y2 - y1, x1 - x2
+            p = [nx * x + ny * y for x, y in P]
+            q = [nx * x + ny * y for x, y in Q]
+            if max(p) <= min(q) or max(q) <= min(p):
+                break
+        else:
+            continue
+        break
+    else:
+        return 0.0
+    best = float("inf")
+    for A, B in ((P, Q), (Q, P)):
+        for pt in A:
+            for i in range(len(B)):
+                best = min(best, _seg_dist(pt, B[i], B[(i + 1) % len(B)]))
+    return best
+
+
+@lru_cache(maxsize=256)
+def _row_pitch(circ: float, s: float, gap: float, t: float) -> float:
+    """Smallest vertical distance between two rows whose hexagons are shifted by t sideways."""
+    base = _hex_corners(0, 0, circ)
+
+    def ok(v: float) -> bool:
+        return all(_poly_distance(base, _hex_corners(t + k * s, v, circ)) >= gap - 1e-9 for k in (-1, 0))
+
+    lo, hi = 0.0, 2 * circ + gap
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if ok(mid) else (mid, hi)
+    return max(hi, (2 * circ + gap) / 2)
+
+
+def _sheared(inner_w: float, inner_h: float, hex_d: float, gap: float) -> list[tuple[float, float]]:
+    """Centres (relative to the printable area's top-left) of pointy-top rows with shifted rows."""
+    circ = hex_d / SQRT3
+    s = hex_d + gap
+    n = int((inner_w + gap + EPS) // s)
+    if n < 1 or inner_h < 2 * circ - EPS:
+        return []
+    slack = inner_w - (n * hex_d + (n - 1) * gap)
+    best: list[tuple[float, float]] = []
+    for k in range(9):
+        t = min(slack, s / 2) * k / 8
+        p = _row_pitch(circ, s, gap, round(t, 4))
+        rows = 1 + int((inner_h - 2 * circ + EPS) // p)
+        if rows * n <= len(best):
+            continue
+        off_y = (inner_h - (2 * circ + (rows - 1) * p)) / 2
+        off_x = (inner_w - (n * hex_d + (n - 1) * gap) - t) / 2 if rows > 1 else slack / 2
+        best = [
+            (off_x + (r % 2) * t + hex_d / 2 + j * s, off_y + circ + r * p)
+            for r in range(rows) for j in range(n)
+        ]
+    return best
+
+
+@lru_cache(maxsize=32)
+def best_layout(page_w: float, page_h: float, hex_d: float, gap: float, margin: float) -> tuple[tuple[Hex, ...], float]:
+    """The arrangement with the most hexagons: (cells, layout rotation in degrees).
+
+    Candidates: the honeycomb at its best rotation, and loose shifted rows in both orientations.
+    A regular honeycomb wins ties.
+    """
+    rot = best_rotation(page_w, page_h, hex_d, gap, margin)
+    best_cells = compute_grid(page_w, page_h, hex_d, gap, margin, rot)
+    best_rot = rot
+    iw, ih = page_w - 2 * margin, page_h - 2 * margin
+    if iw < hex_d or ih < hex_d:
+        return best_cells, best_rot
+    pointy = _sheared(iw, ih, hex_d, gap)
+    flat = [(x, y) for y, x in _sheared(ih, iw, hex_d, gap)]  # transposed page, hexagons turned by 30 degrees
+    for pts, angle in ((pointy, 0.0), (flat, 30.0)):
+        if len(pts) > len(best_cells):
+            cells = sorted(pts, key=lambda c: (round(c[1], 3), c[0]))
+            best_cells = tuple(Hex(margin + x, margin + y) for x, y in cells)
+            best_rot = angle
+    return best_cells, best_rot
