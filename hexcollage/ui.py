@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import settings as st
-from .core import INPUT_DIR, OUTPUT_DIR, generate, layout_info, plan, preview
+from .core import INPUT_DIR, OUTPUT_DIR, delete_image, generate, layout_info, plan, preview
 from .render import list_images
 
 HTML = (Path(__file__).parent / "ui.html").read_text(encoding="utf-8")
@@ -79,8 +79,8 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     img = preview(st.load(), page)
                 buf = io.BytesIO()
-                img.save(buf, "PNG")
-                self._send(200, buf.getvalue(), "image/png")
+                img.save(buf, "JPEG", quality=88)  # previews only; the generated pages are PNG
+                self._send(200, buf.getvalue(), "image/jpeg")
             else:
                 self._send(404, b"not found", "text/plain")
         except Exception as e:  # shown in the UI
@@ -94,6 +94,14 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(min(n, 100_000)) or b"{}")
             if self.path == "/api/settings":
                 st.save(st.sanitize(body))
+                self._json(state())
+            elif self.path == "/api/delete":
+                with LOCK:
+                    name = str(body.get("name", ""))
+                    delete_image(name)
+                    s = st.load()
+                    s["overrides"].pop(name, None)
+                    st.save(st.sanitize(s))
                 self._json(state())
             elif self.path == "/api/generate":
                 with LOCK:

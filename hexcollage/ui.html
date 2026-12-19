@@ -69,6 +69,7 @@
     <label><span>Pozícia X / Y (%)</span>
       <span class="row"><input type="number" id="sel_x" min="0" max="100" step="1"><input type="number" id="sel_y" min="0" max="100" step="1"></span></label>
     <div class="row" style="margin-top:8px"><button id="selReset">Vrátiť predvolené</button><button id="selClose">Zrušiť výber</button></div>
+    <div class="row" style="margin-top:8px"><button id="selDelete" style="color:#ff8a8a">Vymazať fotku z input/</button></div>
   </div>
 
   <h2>Obrys</h2>
@@ -252,6 +253,19 @@ async function init() {
   $('sel_y').addEventListener('input', () => { if (selected && $('sel_y').value !== '') setOverride(selected, { position_y: parseFloat($('sel_y').value) }); });
   $('selReset').onclick = () => { if (selected) { delete overrides[selected]; changed(80); } };
   $('selClose').onclick = () => select(null);
+  $('selDelete').onclick = async () => {
+    const name = selected;
+    if (!name || !confirm(`Vymazať „${name}“ z priečinka input/?\nPresunie sa do koša, ostatné fotky sa posunú na jej miesto.`)) return;
+    try {
+      clearTimeout(timer);
+      await running;
+      const r = await fetch('/api/delete', JSON_POST(JSON.stringify({ name })));
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Mazanie zlyhalo');
+      delete overrides[name]; selected = null;
+      await sync();
+    } catch (e) { status(e.message, true); }
+  };
   $('photo_rotation').addEventListener('input', () => $('photo_rotation_num').value = $('photo_rotation').value);
   $('photo_rotation_num').addEventListener('input', () => { $('photo_rotation').value = $('photo_rotation_num').value; changed(); });
 }

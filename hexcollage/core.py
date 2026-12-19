@@ -1,7 +1,11 @@
 """Glue between settings, layout and rendering - used by both CLI and UI."""
 from __future__ import annotations
 
+import json
 import math
+import shutil
+import sys
+from collections import OrderedDict
 from pathlib import Path
 
 from .layout import best_layout
@@ -33,17 +37,25 @@ def item_opts(s: dict, item) -> tuple[float, float, float]:
     )
 
 
-def _render(s: dict, p: dict, items, dpi: float):
+def _render(s: dict, p: dict, items, dpi: float, fast: bool = False):
     px_per_mm = dpi / 25.4
     page_px = (round(p["width"] * px_per_mm), round(p["height"] * px_per_mm))
     if page_px[0] * page_px[1] > MAX_PIXELS:
         raise ValueError("Output would be too large - lower the DPI or paper size.")
     border = s["border_width"] * dpi / s["dpi"]  # keep the same physical thickness in previews
     return render_page(p["cells"], items, page_px, px_per_mm, s["hex_size"] / 2, p["rotation"],
-                       s["background"], border, s["border_color"], [item_opts(s, i) for i in items])
+                       s["background"], border, s["border_color"], [item_opts(s, i) for i in items], fast)
 
 
-def preview(s: dict, page: int, input_dir: Path = INPUT_DIR, dpi: float = 110):
+_PREVIEWS: OrderedDict = OrderedDict()  # finished previews, so flipping back and forth is instant
+
+
+def _stamp(items) -> tuple:
+    return tuple((i.name, i.stat().st_mtime_ns) if isinstance(i, Path) else i for i in items)
+
+
+def preview(s: dict, page: int, input_dir: Path = INPUT_DIR, dpi: float = 100):
+    """On-screen preview: same layout as the output but rendered cheaply. Files from generate() are full quality."""
     images = list_images(input_dir)
     p = plan(s, len(images))
     if not p["per_page"]:
@@ -53,7 +65,33 @@ def preview(s: dict, page: int, input_dir: Path = INPUT_DIR, dpi: float = 110):
         items = page_items(images, page - 1, p["per_page"], s["fill"])
     else:
         items = [placeholder(i, p["per_page"]) for i in range(p["per_page"])]
-    return _render(s, p, items, dpi)
+    key = (json.dumps(s, sort_keys=True), page, dpi, _stamp(items))
+    if key in _PREVIEWS:
+        _PREVIEWS.move_to_end(key)
+        return _PREVIEWS[key]
+    img = _render(s, p, items, dpi, fast=True)
+    _PREVIEWS[key] = img
+    while len(_PREVIEWS) > 12:
+        _PREVIEWS.popitem(last=False)
+    return img
+
+
+def delete_image(name: str, input_dir: Path = INPUT_DIR) -> Path:
+    """Remove one photo from the input folder (moved to the Trash on macOS, so it can be restored)."""
+    path = input_dir / name
+    if Path(name).name != name or path not in list_images(input_dir):
+        raise ValueError("Fotka sa v input/ nenašla.")
+    trash = Path.home() / ".Trash"
+    if sys.platform == "darwin" and trash.is_dir():
+        dest = trash / name
+        k = 1
+        while dest.exists():
+            k += 1
+            dest = trash / f"{path.stem} {k}{path.suffix}"
+        shutil.move(str(path), str(dest))
+    else:
+        path.unlink()
+    return path
 
 
 def generate(s: dict, input_dir: Path = INPUT_DIR, output_dir: Path = OUTPUT_DIR, log=print) -> list[Path]:

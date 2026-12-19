@@ -27,6 +27,8 @@ Settings: paper, orientation, margin, hexagon size, gap, **photo rotation inside
 
 **Per-photo tweaks:** click a hexagon in the preview to select its photo, drag it to move the photo inside the hexagon, and use the *Selected photo* panel to rotate it or type exact values. Untouched values follow the defaults above; *Reset* returns the photo to the defaults. Tweaks are stored per file name in `settings.json` (`overrides`) and are used by the CLI too.
 
+**Deleting a photo:** with a photo selected, *Vymazať fotku z input/* moves the file out of `input/` (into the Trash on macOS) and all following photos shift up into the freed hexagon. The preview is a cheaper, cached render for speed; the PNG pages from *Generate* are always rendered in full quality at the PPI you set.
+
 ## CLI
 
 Put images in `input/`, then:
