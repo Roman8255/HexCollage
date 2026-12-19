@@ -77,21 +77,27 @@ def preview(s: dict, page: int, input_dir: Path = INPUT_DIR, dpi: float = 100):
 
 
 def delete_image(name: str, input_dir: Path = INPUT_DIR) -> Path:
-    """Remove one photo from the input folder (moved to the Trash on macOS, so it can be restored)."""
+    """Take one photo out of the input folder; it is moved to the Trash (or trash/), so it can be restored."""
     path = input_dir / name
     if Path(name).name != name or path not in list_images(input_dir):
         raise ValueError("Fotka sa v input/ nenašla.")
-    trash = Path.home() / ".Trash"
-    if sys.platform == "darwin" and trash.is_dir():
-        dest = trash / name
-        k = 1
-        while dest.exists():
-            k += 1
-            dest = trash / f"{path.stem} {k}{path.suffix}"
-        shutil.move(str(path), str(dest))
-    else:
-        path.unlink()
-    return path
+    # Never delete for good: the system Trash if we may write there, else a "trash/" folder in the project.
+    targets = [Path.home() / ".Trash"] if sys.platform == "darwin" else []
+    targets.append(ROOT / "trash")
+    for trash in targets:
+        try:
+            trash.mkdir(exist_ok=True)
+            dest = trash / name
+            k = 1
+            while dest.exists():
+                k += 1
+                dest = trash / f"{path.stem} {k}{path.suffix}"
+            shutil.move(str(path), str(dest))
+            return dest
+        except OSError:
+            continue
+    raise ValueError("Fotku sa nepodarilo presunúť do koša.")
+
 
 
 def generate(s: dict, input_dir: Path = INPUT_DIR, output_dir: Path = OUTPUT_DIR, log=print) -> list[Path]:
